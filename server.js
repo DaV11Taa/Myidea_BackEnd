@@ -10,6 +10,9 @@ const userRoutes = require("./routes/users");
 const uploadRoutes = require("./routes/uploads");
 const authRoutes = require("./routes/auth");
 const adminRoutes = require("./routes/admin");
+const cartRoutes = require("./routes/cart");
+const checkoutRoutes = require("./routes/checkout");
+const shopRoutes = require("./routes/shop");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -75,6 +78,11 @@ app.use("/api/users", requireAuth, requireAdmin, userRoutes);
 // Only an admin may ask for an upload signature
 app.use("/api/uploads", requireAuth, requireAdmin, uploadRoutes);
 app.use("/api/admin", requireAuth, requireAdmin, adminRoutes);
+// A customer's own cart and payment: any logged-in user
+app.use("/api/cart", requireAuth, cartRoutes);
+app.use("/api/checkout", requireAuth, checkoutRoutes);
+// The public shop: only products whose price matches Stripe
+app.use("/api/shop", shopRoutes);
 
 // Unknown route
 app.use((req, res) => {
@@ -91,6 +99,10 @@ app.use((err, req, res, next) => {
 	}
 	if (err.name === "CastError") {
 		return res.status(400).json({ message: `Invalid value for ${err.path}: ${err.value}` });
+	}
+	// Errors from Stripe: show Stripe's own message, it says exactly what is wrong
+	if (String(err.type).startsWith("Stripe")) {
+		return res.status(err.statusCode === 404 ? 404 : 502).json({ message: `Stripe: ${err.message}` });
 	}
 	if (err.code === 11000) {
 		return res.status(409).json({ message: "That value already exists", fields: err.keyValue });
