@@ -57,8 +57,8 @@ function ordersToCsv(orders) {
 		const row = orderRow(order);
 		lines.push(COLUMNS.map((c) => csvCell(c.key === "total" ? row.total.toFixed(2) : row[c.key])).join(","));
 	}
-	// ﻿ at the start tells Excel the file is UTF-8, so ქართული names stay readable
-	return "﻿" + lines.join("\r\n") + "\r\n";
+	// \uFEFF at the start tells Excel the file is UTF-8, so ქართული names stay readable
+	return "\uFEFF" + lines.join("\r\n") + "\r\n";
 }
 
 // Orders → the bytes of an .xlsx file with two sheets: Orders, and Items (one row per product bought)
