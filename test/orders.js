@@ -340,6 +340,7 @@ const setDay = (sid, iso) => { orderOf(sid).createdAt = iso; };
 	r = await req("GET", "/api/admin/orders/export?format=csv", { token: admin.token, raw: true });
 	const csv = r.buffer.toString("utf8");
 	check("csv: 200, text/csv, saved as a file", r.status === 200 && /text\/csv/.test(r.headers.get("content-type")) && /attachment; filename="orders-\d{4}-\d\d-\d\d\.csv"/.test(r.headers.get("content-disposition")), [r.status, r.headers.get("content-type"), r.headers.get("content-disposition")]);
+	check("csv: the browser may read the file name (CORS expose header)", /content-disposition/i.test(r.headers.get("access-control-expose-headers") || ""), r.headers.get("access-control-expose-headers"));
 	check("csv: starts with the UTF-8 mark for Excel", csv.charCodeAt(0) === 0xfeff, csv.slice(0, 5));
 	const lines = csv.replace(/^﻿/, "").trim().split("\r\n");
 	check("csv: a header and one line per order", lines.length === 6 && lines[0] === "Order,Date,Customer,Email,Items,Pieces,Total,Currency,Status,Payment,Paid at", lines[0]);

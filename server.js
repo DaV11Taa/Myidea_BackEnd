@@ -21,7 +21,8 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 
 // Middleware
-app.use(cors({ origin: process.env.CLIENT_URL || "*" }));
+// exposedHeaders: let the admin page read the file name of a download (Lesson 12)
+app.use(cors({ origin: process.env.CLIENT_URL || "*", exposedHeaders: ["Content-Disposition"] }));
 
 // Connect to MongoDB Atlas on demand.
 // If a previous attempt failed, the next call tries again instead of staying disconnected.
