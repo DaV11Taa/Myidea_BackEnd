@@ -31,7 +31,9 @@ async function finalizeOrder(session) {
 				status: "paid",
 				paidAt: new Date(),
 				email: session.customer_details?.email || "",
+				stripePaymentIntentId: session.payment_intent || "",
 			},
+			$push: { history: { status: "paid", at: new Date() } },
 		},
 		{ returnDocument: "after" }
 	);
@@ -60,7 +62,10 @@ async function finalizeOrder(session) {
 async function cancelOrder(session, paymentStatus = "unpaid") {
 	const result = await Order.updateOne(
 		{ stripeSessionId: session.id, paymentStatus: "unpaid" },
-		{ $set: { status: "cancelled", paymentStatus } }
+		{
+			$set: { status: "cancelled", paymentStatus },
+			$push: { history: { status: "cancelled", at: new Date(), note: paymentStatus === "failed" ? "Payment failed" : "Stripe page expired" } },
+		}
 	);
 	return result.modifiedCount === 1;
 }

@@ -20,11 +20,21 @@ const orderSchema = new Schema(
 			enum: ["pending", "paid", "shipped", "delivered", "cancelled"],
 			default: "pending",
 		},
-		paymentStatus: { type: String, enum: ["unpaid", "paid", "failed"], default: "unpaid" },
+		paymentStatus: { type: String, enum: ["unpaid", "paid", "failed", "refunded"], default: "unpaid" },
 		stripeSessionId: { type: String, index: true },
+		// The payment itself in Stripe: needed for a refund and the receipt
+		stripePaymentIntentId: { type: String, default: "" },
 		paidAt: { type: Date },
 		// Filled when the payment came in but there was not enough stock: the admin must sort it out
 		stockProblem: { type: String, default: "" },
+		// What happened to the order and when, for the timeline on the details page
+		history: [
+			{
+				status: { type: String, required: true },
+				at: { type: Date, default: Date.now },
+				note: { type: String, default: "" },
+			},
+		],
 	},
 	{ timestamps: true }
 );

@@ -110,6 +110,10 @@ app.use((err, req, res, next) => {
 	if (err.name === "CastError") {
 		return res.status(400).json({ message: `Invalid value for ${err.path}: ${err.value}` });
 	}
+	// Our own "you asked for something wrong" errors (err.status = 400, 404 ...)
+	if (err.status >= 400 && err.status < 500) {
+		return res.status(err.status).json({ message: err.message });
+	}
 	// Errors from Stripe: show Stripe's own message, it says exactly what is wrong
 	if (String(err.type).startsWith("Stripe")) {
 		return res.status(err.statusCode === 404 ? 404 : 502).json({ message: `Stripe: ${err.message}` });

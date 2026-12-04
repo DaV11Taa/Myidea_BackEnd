@@ -38,6 +38,7 @@ router.post("/session", async (req, res) => {
 		})),
 		total: cart.total,
 		currency: (process.env.CURRENCY || "gel").toLowerCase(),
+		history: [{ status: "pending", note: "Customer went to Stripe's page" }],
 	});
 
 	// 2. One line per cart item: the Stripe Price id and how many. cartView already checked
