@@ -1,8 +1,9 @@
 const express = require("express");
-const Cart = require("../models/Cart");
 const User = require("../models/User");
+const Order = require("../models/Order");
 const { cartView } = require("../utils/cart");
 const { getStripe } = require("../utils/stripe");
+const { finalizeOrder } = require("../utils/orders");
 
 const router = express.Router();
 
@@ -25,7 +26,21 @@ router.post("/session", async (req, res) => {
 	const user = await User.findById(req.user.id).select("email");
 	const frontend = process.env.CLIENT_URL.replace(/\/+$/, "");
 
-	// One line per cart item: the Stripe Price id and how many. cartView already checked
+	// 1. Write the order down first, as "pending": a copy of the cart with today's prices
+	const order = await Order.create({
+		user: req.user.id,
+		email: user?.email || "",
+		items: cart.items.map((item) => ({
+			product: item.productId,
+			title: item.title,
+			price: item.price,
+			quantity: item.quantity,
+		})),
+		total: cart.total,
+		currency: (process.env.CURRENCY || "gel").toLowerCase(),
+	});
+
+	// 2. One line per cart item: the Stripe Price id and how many. cartView already checked
 	// that every price matches our database (canCheckout), and the browser sent no prices
 	const lineItems = cart.items.map((item) => ({ price: item.stripePriceId, quantity: item.quantity }));
 
@@ -33,11 +48,18 @@ router.post("/session", async (req, res) => {
 		mode: "payment",
 		line_items: lineItems,
 		customer_email: user?.email,
-		// Who is paying: we read this back on the result page (and next week in the webhook)
+		// Who is paying, and which order this is: the webhook reads both back
 		client_reference_id: req.user.id,
+		metadata: { orderId: String(order._id) },
+		// An unpaid page closes after 30 minutes (the shortest Stripe allows), then the order is cancelled
+		expires_at: Math.floor(Date.now() / 1000) + 30 * 60,
 		success_url: `${frontend}/?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
 		cancel_url: `${frontend}/?checkout=cancelled`,
 	});
+
+	// 3. Remember which Stripe page belongs to this order
+	order.stripeSessionId = session.id;
+	await order.save();
 
 	res.json({ url: session.url });
 });
@@ -54,15 +76,18 @@ router.get("/session/:id", async (req, res) => {
 		return res.status(404).json({ message: "Checkout not found" });
 	}
 
-	const paid = session.payment_status === "paid";
-	// For now the cart is emptied here. Next week Stripe tells our server directly (webhook).
-	if (paid) await Cart.updateOne({ user: req.user.id }, { $set: { items: [] } });
+	// Usually the webhook has already finished the order. If not (it is late, or not set up yet),
+	// finish it here. finalizeOrder does the work only once, whoever calls it first.
+	await finalizeOrder(session);
+	const order = await Order.findOne({ stripeSessionId: session.id, user: req.user.id });
 
 	res.json({
-		paid,
+		paid: session.payment_status === "paid",
 		total: session.amount_total / 100,
 		currency: session.currency,
 		email: session.customer_details?.email || null,
+		orderId: order ? order._id : null,
+		orderStatus: order ? order.status : null,
 	});
 });
 

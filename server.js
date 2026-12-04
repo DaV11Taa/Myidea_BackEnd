@@ -13,13 +13,15 @@ const adminRoutes = require("./routes/admin");
 const cartRoutes = require("./routes/cart");
 const checkoutRoutes = require("./routes/checkout");
 const shopRoutes = require("./routes/shop");
+const webhookRoutes = require("./routes/webhooks");
+const orderRoutes = require("./routes/orders");
+const adminOrderRoutes = require("./routes/adminOrders");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 
 // Middleware
 app.use(cors({ origin: process.env.CLIENT_URL || "*" }));
-app.use(express.json());
 
 // Connect to MongoDB Atlas on demand.
 // If a previous attempt failed, the next call tries again instead of staying disconnected.
@@ -67,6 +69,12 @@ app.use("/api", async (req, res, next) => {
 	next();
 });
 
+// Stripe's webhook needs the body exactly as it arrived, so it comes BEFORE express.json()
+app.use("/api/webhooks", webhookRoutes);
+
+// Every other route reads JSON
+app.use(express.json());
+
 // Routes
 // Login and registration are open to everyone
 app.use("/api/auth", authRoutes);
@@ -77,10 +85,12 @@ app.use("/api/products", adminForChanges, productRoutes);
 app.use("/api/users", requireAuth, requireAdmin, userRoutes);
 // Only an admin may ask for an upload signature
 app.use("/api/uploads", requireAuth, requireAdmin, uploadRoutes);
+app.use("/api/admin/orders", requireAuth, requireAdmin, adminOrderRoutes);
 app.use("/api/admin", requireAuth, requireAdmin, adminRoutes);
 // A customer's own cart and payment: any logged-in user
 app.use("/api/cart", requireAuth, cartRoutes);
 app.use("/api/checkout", requireAuth, checkoutRoutes);
+app.use("/api/orders", requireAuth, orderRoutes);
 // The public shop: only products whose price matches Stripe
 app.use("/api/shop", shopRoutes);
 
