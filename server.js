@@ -16,6 +16,8 @@ const shopRoutes = require("./routes/shop");
 const webhookRoutes = require("./routes/webhooks");
 const orderRoutes = require("./routes/orders");
 const adminOrderRoutes = require("./routes/adminOrders");
+const analyticsRoutes = require("./routes/analytics");
+const customerRoutes = require("./routes/customers");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -87,6 +89,8 @@ app.use("/api/users", requireAuth, requireAdmin, userRoutes);
 // Only an admin may ask for an upload signature
 app.use("/api/uploads", requireAuth, requireAdmin, uploadRoutes);
 app.use("/api/admin/orders", requireAuth, requireAdmin, adminOrderRoutes);
+app.use("/api/admin/analytics", requireAuth, requireAdmin, analyticsRoutes);
+app.use("/api/admin/customers", requireAuth, requireAdmin, customerRoutes);
 app.use("/api/admin", requireAuth, requireAdmin, adminRoutes);
 // A customer's own cart and payment: any logged-in user
 app.use("/api/cart", requireAuth, cartRoutes);

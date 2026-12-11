@@ -4,7 +4,7 @@
   "description": "",
   "main": "server.js",
   "scripts": {
-    "test": "node test/cart.js && node test/orders.js",
+    "test": "node test/cart.js && node test/orders.js && node test/analytics.js",
     "start": "node server.js",
     "dev": "node --watch server.js",
     "seed": "node scripts/seed.js",
@@ -32,5 +32,8 @@
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.10.2",
     "stripe": "^23.2.0"
+  },
+  "devDependencies": {
+    "mingo": "^7.2.8"
   }
 }

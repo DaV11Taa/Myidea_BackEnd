@@ -17,13 +17,16 @@ router.use((req, res, next) => {
 
 // POST /api/checkout/session → make a Stripe payment page for my cart
 router.post("/session", async (req, res) => {
+	const user = await User.findById(req.user.id).select("email isBlocked");
+	// A blocked customer keeps a valid token for up to an hour, so check here too, not only at login
+	if (!user || user.isBlocked) return res.status(403).json({ message: "This account is blocked" });
+
 	const cart = await cartView(req.user.id);
 	if (cart.items.length === 0) return res.status(400).json({ message: "Your cart is empty" });
 	if (!cart.canCheckout) {
 		return res.status(409).json({ message: "Some items in your cart changed. Check your cart first" });
 	}
 
-	const user = await User.findById(req.user.id).select("email");
 	const frontend = process.env.CLIENT_URL.replace(/\/+$/, "");
 
 	// 1. Write the order down first, as "pending": a copy of the cart with today's prices

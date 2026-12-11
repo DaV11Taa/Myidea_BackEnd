@@ -7,6 +7,8 @@ const userSchema = new Schema(
 		passwordHash: { type: String, required: true },
 		role: { type: String, enum: ["customer", "admin"], default: "customer" },
 		isBlocked: { type: Boolean, default: false },
+		// Only admins see it: "called about a late parcel", "prefers pickup"...
+		adminNote: { type: String, default: "", maxlength: 1000 },
 	},
 	{ timestamps: true }
 );

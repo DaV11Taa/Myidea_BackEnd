@@ -1,5 +1,6 @@
 const ExcelJS = require("exceljs");
 const { orderNumber } = require("./orderFilter");
+const { dateTimeText, shopClock } = require("./time");
 
 // The columns of the export, in order. CSV and Excel both use this list.
 const COLUMNS = [
@@ -33,18 +34,10 @@ function orderRow(order) {
 	};
 }
 
-// 2026-12-04T16:05:00Z → "2026-12-04 20:05" (the server's time zone)
-function dateText(date) {
-	if (!date) return "";
-	const d = new Date(date);
-	const two = (n) => String(n).padStart(2, "0");
-	return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`;
-}
-
 // One CSV cell. Quotes around a value with a comma, quote or line break, and its quotes doubled.
 // A value starting with = + - @ would run as a formula in Excel, so it gets a ' in front.
 function csvCell(value) {
-	let text = value instanceof Date ? dateText(value) : String(value ?? "");
+	let text = value instanceof Date ? dateTimeText(value) : String(value ?? "");
 	if (/^[=+\-@]/.test(text)) text = `'${text}`;
 	if (/[",\r\n]/.test(text)) text = `"${text.replace(/"/g, '""')}"`;
 	return text;
@@ -67,7 +60,10 @@ async function ordersToXlsx(orders) {
 
 	const sheet = workbook.addWorksheet("Orders", { views: [{ state: "frozen", ySplit: 1 }] });
 	sheet.columns = COLUMNS;
-	for (const order of orders) sheet.addRow(orderRow(order));
+	for (const order of orders) {
+		const row = orderRow(order);
+		sheet.addRow({ ...row, date: shopClock(row.date), paidAt: shopClock(row.paidAt) });
+	}
 	sheet.getRow(1).font = { bold: true };
 	sheet.getColumn("date").numFmt = "yyyy-mm-dd hh:mm";
 	sheet.getColumn("paidAt").numFmt = "yyyy-mm-dd hh:mm";
@@ -88,7 +84,7 @@ async function ordersToXlsx(orders) {
 		for (const item of order.items) {
 			items.addRow({
 				number: `#${orderNumber(order)}`,
-				date: order.createdAt,
+				date: shopClock(order.createdAt),
 				title: item.title,
 				price: item.price,
 				quantity: item.quantity,
@@ -105,4 +101,4 @@ async function ordersToXlsx(orders) {
 	return workbook.xlsx.writeBuffer();
 }
 
-module.exports = { COLUMNS, orderRow, csvCell, ordersToCsv, ordersToXlsx, dateText };
+module.exports = { COLUMNS, orderRow, csvCell, ordersToCsv, ordersToXlsx };

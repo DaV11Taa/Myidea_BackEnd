@@ -1,4 +1,5 @@
 const { escapeRegex } = require("./list");
+const { startOfDay, addDays } = require("./time");
 
 // The orders the admin can pick. Anything else falls back to "newest".
 const ORDER_SORTS = {
@@ -7,13 +8,6 @@ const ORDER_SORTS = {
 	"total-desc": { total: -1 },
 	"total-asc": { total: 1 },
 };
-
-// "2026-12-04" → a Date at the start of that day, or null if it is not a date
-function toDay(value) {
-	if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value))) return null;
-	const day = new Date(`${value}T00:00:00`);
-	return Number.isNaN(day.getTime()) ? null : day;
-}
 
 // The order number people see is the last 6 characters of the id, in capitals: #0A1B2C
 function orderNumber(order) {
@@ -40,16 +34,16 @@ function orderFilter(query) {
 		filter.$or = either;
 	}
 
+	// Days are Tbilisi days (utils/time.js), even on a server that runs on UTC
 	if (from !== undefined && from !== "") {
-		const start = toDay(from);
+		const start = startOfDay(from);
 		if (!start) throw badRequest("from must be a date like 2026-12-01");
 		filter.createdAt = { $gte: start };
 	}
 	if (to !== undefined && to !== "") {
-		const end = toDay(to);
-		if (!end) throw badRequest("to must be a date like 2026-12-31");
-		end.setDate(end.getDate() + 1); // "to the 31st" means up to the END of the 31st
-		filter.createdAt = { ...filter.createdAt, $lt: end };
+		if (!startOfDay(to)) throw badRequest("to must be a date like 2026-12-31");
+		// "to the 31st" means up to the END of the 31st: the start of the next day
+		filter.createdAt = { ...filter.createdAt, $lt: startOfDay(addDays(to, 1)) };
 	}
 	return filter;
 }
@@ -65,4 +59,4 @@ function badRequest(message) {
 	return err;
 }
 
-module.exports = { ORDER_SORTS, orderFilter, orderSort, orderNumber, toDay };
+module.exports = { ORDER_SORTS, orderFilter, orderSort, orderNumber, badRequest };
