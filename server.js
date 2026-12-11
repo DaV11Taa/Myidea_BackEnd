@@ -18,6 +18,7 @@ const orderRoutes = require("./routes/orders");
 const adminOrderRoutes = require("./routes/adminOrders");
 const analyticsRoutes = require("./routes/analytics");
 const customerRoutes = require("./routes/customers");
+const sitemapRoutes = require("./routes/sitemap");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -48,6 +49,9 @@ connectDB()
 	.catch((err) => console.error("MongoDB connection error:", err.message));
 
 // Health endpoint: confirms server + DB status
+// For search engines: the list of the shop's pages (the frontend passes /sitemap.xml on to here)
+app.use("/sitemap.xml", sitemapRoutes);
+
 app.get("/health", async (req, res) => {
 	try {
 		await connectDB();

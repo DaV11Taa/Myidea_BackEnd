@@ -4,7 +4,7 @@
   "description": "",
   "main": "server.js",
   "scripts": {
-    "test": "node test/cart.js && node test/orders.js && node test/analytics.js",
+    "test": "node test/cart.js && node test/orders.js && node test/analytics.js && node test/seo.js",
     "start": "node server.js",
     "dev": "node --watch server.js",
     "seed": "node scripts/seed.js",
