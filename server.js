@@ -13,13 +13,19 @@ const adminRoutes = require("./routes/admin");
 const cartRoutes = require("./routes/cart");
 const checkoutRoutes = require("./routes/checkout");
 const shopRoutes = require("./routes/shop");
+const webhookRoutes = require("./routes/webhooks");
+const orderRoutes = require("./routes/orders");
+const adminOrderRoutes = require("./routes/adminOrders");
+const analyticsRoutes = require("./routes/analytics");
+const customerRoutes = require("./routes/customers");
+const sitemapRoutes = require("./routes/sitemap");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 
 // Middleware
-app.use(cors({ origin: process.env.CLIENT_URL || "*" }));
-app.use(express.json());
+// exposedHeaders: let the admin page read the file name of a download (Lesson 12)
+app.use(cors({ origin: process.env.CLIENT_URL || "*", exposedHeaders: ["Content-Disposition"] }));
 
 // Connect to MongoDB Atlas on demand.
 // If a previous attempt failed, the next call tries again instead of staying disconnected.
@@ -43,6 +49,9 @@ connectDB()
 	.catch((err) => console.error("MongoDB connection error:", err.message));
 
 // Health endpoint: confirms server + DB status
+// For search engines: the list of the shop's pages (the frontend passes /sitemap.xml on to here)
+app.use("/sitemap.xml", sitemapRoutes);
+
 app.get("/health", async (req, res) => {
 	try {
 		await connectDB();
@@ -67,6 +76,12 @@ app.use("/api", async (req, res, next) => {
 	next();
 });
 
+// Stripe's webhook needs the body exactly as it arrived, so it comes BEFORE express.json()
+app.use("/api/webhooks", webhookRoutes);
+
+// Every other route reads JSON
+app.use(express.json());
+
 // Routes
 // Login and registration are open to everyone
 app.use("/api/auth", authRoutes);
@@ -77,10 +92,14 @@ app.use("/api/products", adminForChanges, productRoutes);
 app.use("/api/users", requireAuth, requireAdmin, userRoutes);
 // Only an admin may ask for an upload signature
 app.use("/api/uploads", requireAuth, requireAdmin, uploadRoutes);
+app.use("/api/admin/orders", requireAuth, requireAdmin, adminOrderRoutes);
+app.use("/api/admin/analytics", requireAuth, requireAdmin, analyticsRoutes);
+app.use("/api/admin/customers", requireAuth, requireAdmin, customerRoutes);
 app.use("/api/admin", requireAuth, requireAdmin, adminRoutes);
 // A customer's own cart and payment: any logged-in user
 app.use("/api/cart", requireAuth, cartRoutes);
 app.use("/api/checkout", requireAuth, checkoutRoutes);
+app.use("/api/orders", requireAuth, orderRoutes);
 // The public shop: only products whose price matches Stripe
 app.use("/api/shop", shopRoutes);
 
@@ -99,6 +118,10 @@ app.use((err, req, res, next) => {
 	}
 	if (err.name === "CastError") {
 		return res.status(400).json({ message: `Invalid value for ${err.path}: ${err.value}` });
+	}
+	// Our own "you asked for something wrong" errors (err.status = 400, 404 ...)
+	if (err.status >= 400 && err.status < 500) {
+		return res.status(err.status).json({ message: err.message });
 	}
 	// Errors from Stripe: show Stripe's own message, it says exactly what is wrong
 	if (String(err.type).startsWith("Stripe")) {

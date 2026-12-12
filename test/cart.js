@@ -30,7 +30,7 @@ const fakeStripe = {
 				}
 				const id = "cs_test_" + (stripeCalls.create.length);
 				const amount = params.line_items.reduce((s, l) => s + stripePrices[l.price].unit_amount * l.quantity, 0);
-				sessions[id] = { id, client_reference_id: params.client_reference_id, payment_status: "unpaid", status: "open", amount_total: amount, currency: stripePrices[params.line_items[0].price].currency, customer_details: { email: params.customer_email } };
+				sessions[id] = { id, client_reference_id: params.client_reference_id, payment_status: "unpaid", status: "open", amount_total: amount, currency: stripePrices[params.line_items[0].price].currency, customer_details: { email: params.customer_email }, metadata: params.metadata, expires_at: params.expires_at };
 				return { id, url: "https://checkout.stripe.com/c/pay/" + id };
 			},
 			async retrieve(id) {
@@ -48,7 +48,8 @@ require.cache[stripePath] = { id: stripePath, filename: stripePath, loaded: true
 const Cart = require("../models/Cart");
 const Product = require("../models/Product");
 const User = require("../models/User");
-const db = { carts: new Map(), products: new Map(), users: new Map() };
+const Order = require("../models/Order");
+const db = { carts: new Map(), products: new Map(), users: new Map(), orders: new Map() };
 function chain(value) {
 	const p = Promise.resolve(value);
 	return { select() { return chain(value); }, sort() { return chain(value); }, populate() { return chain(value); }, then: p.then.bind(p), catch: p.catch.bind(p) };
@@ -77,6 +78,22 @@ Product.find = (filter = {}) => {
 };
 Product.findById = (id) => { const k = String(id).toLowerCase(); return chain(db.products.has(k) ? Product.hydrate(db.products.get(k)) : null); };
 User.findById = (id) => chain(db.users.has(String(id)) ? User.hydrate(db.users.get(String(id))) : null);
+// Orders (Lesson 11): checkout writes a pending order, the result page finishes it
+Order.create = async (fields) => { const o = new Order(fields); await o.validate(); db.orders.set(String(o._id), o.toObject()); return o; };
+Order.prototype.save = async function () { await this.validate(); db.orders.set(String(this._id), this.toObject()); return this; };
+Order.findOne = (filter) => chain([...db.orders.values()].filter((o) => o.stripeSessionId === filter.stripeSessionId && String(o.user) === String(filter.user)).map((o) => Order.hydrate(o))[0] || null);
+Order.findOneAndUpdate = async (filter, update) => {
+	const o = db.orders.get(String(filter._id));
+	if (!o || o.stripeSessionId !== filter.stripeSessionId || o.paymentStatus !== filter.paymentStatus) return null;
+	Object.assign(o, update.$set);
+	return Order.hydrate(o);
+};
+Product.updateOne = async (filter, update) => {
+	const p = db.products.get(String(filter._id));
+	if (!p || p.stock < filter.stock.$gte) return { modifiedCount: 0 };
+	p.stock += update.$inc.stock;
+	return { modifiedCount: 1 };
+};
 
 const catId = new mongoose.Types.ObjectId();
 let priceN = 0;
