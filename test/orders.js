@@ -417,7 +417,9 @@ const setDay = (sid, iso) => { orderOf(sid).createdAt = iso; };
 
 	// ================= still fine =================
 	r = await req("GET", "/api/orders/mine", { token: nika.token });
-	check("my orders still work, cancelled hidden", r.status === 200 && r.data.every((x) => x.status !== "cancelled"), r.data.map((x) => x.status));
+	check("my orders: unpaid cancelled ones hidden", r.status === 200 && r.data.every((x) => x.status !== "cancelled" || x.paymentStatus === "refunded"), r.data.map((x) => [x.status, x.paymentStatus]));
+	check("my orders: a refunded one is shown", r.data.some((x) => x.paymentStatus === "refunded"), r.data.map((x) => [x.status, x.paymentStatus]));
+	check("my orders: only my own", r.data.length > 0 && r.data.every((x) => same(x.user, nika.id)), r.data.map((x) => x.user));
 
 	server.close();
 	console.log(`\n${pass} passed, ${fail} failed`);
